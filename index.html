@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Benny's Bubble Quest</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:48px 36px;background:transparent;
+ font-family:"Trebuchet MS",sans-serif;color:#365c39;
+ text-align:center;position:relative;isolation:isolate;min-height:100vh
+}
+body::before{content:"";position:fixed;inset:24px;background:#e9f2db;border-radius:0;z-index:-2;pointer-events:none}
+body::after{content:"";position:fixed;inset:0;border:24px solid #79502F;border-radius:24px;z-index:10;pointer-events:none;box-sizing:border-box}
+h1{font-size:clamp(25px,4vw,38px);margin:5px}
+#game{
+ max-width:950px;margin:auto;background:#fff8df;
+ border:7px solid #d7a83d;border-radius:23px;overflow:hidden
+}
+button{
+ border:3px solid white;border-radius:14px;
+ padding:10px 13px;min-height:48px;
+ background:#e2f0d6;color:#315a38;
+ font-weight:bold;font-size:16px;cursor:pointer;
+ box-shadow:0 3px 4px #0002;
+ touch-action:manipulation
+}
+button.active{background:#ffe49a;border-color:#d39b27}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:active{transform:scale(.95)}
+.toolbar{
+ display:flex;justify-content:center;
+ flex-wrap:wrap;gap:8px;padding:7px
+}
+#header{padding:12px;background:#fff0c4}
+#mission{
+ font-size:21px;font-weight:bold;
+ min-height:30px;color:#547c43
+}
+#instruction{font-size:15px;margin:5px}
+#targetDisplay{
+ display:flex;justify-content:center;align-items:center;
+ gap:12px;font-size:34px;margin:5px
+}
+#stats{
+ display:flex;justify-content:center;gap:20px;
+ flex-wrap:wrap;font-size:18px;font-weight:bold;padding:7px
+}
+#track{
+ width:85%;height:17px;background:#ddd;
+ border-radius:20px;margin:3px auto 10px;overflow:hidden
+}
+#bar{
+ width:0;height:100%;
+ background:linear-gradient(90deg,#69c96a,#ffdf63);
+ transition:width .3s
+}
+#garden{
+ position:relative;height:400px;overflow:hidden;
+ background:linear-gradient(#91dfff,#e9faff 72%,#8bc66c 72%);
+ touch-action:pan-y
+}
+#garden.night{
+ background:linear-gradient(#182849,#394c76 72%,#294b3b 72%)
+}
+#sun,#moon{
+ position:absolute;right:8%;top:15px;
+ font-size:50px;pointer-events:none
+}
+#moon{display:none}
+#clouds{
+ position:absolute;top:30px;left:8%;
+ font-size:37px;pointer-events:none
+}
+#trees{
+ position:absolute;bottom:0;width:100%;
+ display:flex;justify-content:space-between;
+ padding:0 10px;font-size:54px;pointer-events:none
+}
+#benny{
+ position:absolute;bottom:0;left:50%;
+ transform:translateX(-50%);
+ font-size:75px;z-index:5;pointer-events:none
+}
+#wand{
+ position:absolute;bottom:65px;left:calc(50% + 30px);
+ font-size:36px;z-index:6;pointer-events:none
+}
+#talk{
+ position:absolute;bottom:110px;left:50%;
+ transform:translateX(-50%);
+ background:white;border:3px solid #e4bd61;
+ padding:7px 13px;border-radius:17px;
+ font-size:15px;font-weight:bold;
+ white-space:nowrap;z-index:7
+}
+.bubble{
+ position:absolute;border:3px solid #ffffffeb;
+ border-radius:50%;display:flex;
+ justify-content:center;align-items:center;
+ cursor:pointer;user-select:none;z-index:3;
+ background:radial-gradient(circle at 30% 25%,
+ #fff, #b9eaff77 45%,#ffffff22);
+ box-shadow:inset -5px -5px 12px #ffffff66,
+ 0 0 9px #ffffff99;
+ animation:floatUp linear forwards;
+ touch-action:manipulation
+}
+.bubble.neon{
+ box-shadow:0 0 13px currentColor,0 0 26px currentColor,
+ inset 0 0 12px white
+}
+@keyframes floatUp{
+ from{transform:translateY(0) scale(.7);opacity:0}
+ 10%{opacity:1}
+ to{transform:translateY(-500px) scale(1.1);opacity:.85}
+}
+.pop{
+ position:absolute;z-index:9;pointer-events:none;
+ font-size:36px;animation:burst .5s forwards
+}
+@keyframes burst{to{transform:scale(2.3);opacity:0}}
+#message{
+ padding:12px;background:#fff2d3;
+ font-size:17px;font-weight:bold;min-height:48px
+}
+#rewards{
+ background:#e7f2d9;padding:12px;
+ border-top:3px solid #c8dfac
+}
+#collection{
+ display:flex;justify-content:center;
+ flex-wrap:wrap;gap:8px;min-height:55px;
+ font-size:34px
+}
+.reward{animation:appear .5s}
+@keyframes appear{
+ from{transform:scale(0) rotate(-30deg)}
+ to{transform:scale(1)}
+}
+#levelMenu{padding:10px;background:#fff9e8}
+.levelGrid{
+ display:grid;grid-template-columns:repeat(5,1fr);
+ gap:7px;max-width:650px;margin:auto
+}
+.level{
+ min-width:0;min-height:65px;font-size:14px;
+ padding:5px
+}
+#finish{
+ display:none;padding:15px;background:#fff0bd;
+ font-size:19px;font-weight:bold
+}
+.small{font-size:12px;color:#71815d}
+@media(max-width:500px){
+ #garden{height:360px}
+ .levelGrid{grid-template-columns:repeat(5,1fr)}
+ .level{font-size:12px}
+ button{font-size:14px;padding:8px}
+}
+</style>
+</head>
+
+<body>
+<h1>🌳 Benny's Bubble Quest 🫧</h1>
+
+<div id="game">
+
+<div id="header">
+ <div style="font-size:38px">🐻 🪄</div>
+ <div id="mission">Help Benny complete his Bubble Quest!</div>
+ <div id="instruction">Choose a level to begin.</div>
+ <div id="targetDisplay">🌈 ⭐ 🫧</div>
+ <div class="toolbar">
+  <button onclick="showLevels()">🗺️ Levels</button>
+  <button onclick="startFree()">🫧 Free Play</button>
+ </div>
+</div>
+
+<div id="levelMenu">
+ <div style="font-weight:bold;margin-bottom:8px">CHOOSE YOUR ADVENTURE</div>
+ <div class="levelGrid" id="levelGrid"></div>
+ <div class="small" style="margin-top:8px">
+  Complete levels to unlock new adventures!
+ </div>
+</div>
+
+<div class="toolbar">
+ <button id="dayBtn" class="active" onclick="setTheme('day')">☀️ Day</button>
+ <button id="nightBtn" onclick="setTheme('night')">🌙 Night</button>
+ <button id="regularBtn" class="active" onclick="setLook('regular')">🌈 Colors</button>
+ <button id="neonBtn" onclick="setLook('neon')">✨ Neon</button>
+</div>
+
+<div id="stats">
+ <span>⭐ <span id="score">0</span></span>
+ <span>🫧 <span id="progress">0 / 5</span></span>
+ <span>🏆 Level <span id="levelNumber">-</span></span>
+</div>
+<div id="track"><div id="bar"></div></div>
+
+<div id="garden">
+ <div id="sun">☀️</div>
+ <div id="moon">🌙</div>
+ <div id="clouds">☁️ ☁️</div>
+ <div id="trees"><span>🌳</span><span>🌿🌼</span><span>🌳</span></div>
+ <div id="talk">Let's find some bubbles!</div>
+ <div id="wand">🪄</div>
+ <div id="benny">🐻</div>
+</div>
+
+<div id="message">Tap the bubbles to help Benny!</div>
+
+<div id="finish">
+ <div style="font-size:50px">🎉🌈🏆</div>
+ <div id="finishText">You did it!</div>
+ <button onclick="nextLevel()">Next Level ➜</button>
+</div>
+
+<div id="rewards">
+ <div style="font-size:19px;font-weight:bold">🌷 Benny's Reward Garden 🌷</div>
+ <div id="collection">
+  <span class="small">Your rewards will grow here!</span>
+ </div>
+</div>
+
+<div class="toolbar">
+ <button onclick="playGame()">▶️ Play</button>
+ <button onclick="pauseGame()">⏸ Pause</button>
+ <button onclick="restart()">🔄 Restart</button>
+ <button id="soundBtn" onclick="toggleSound()">🔊 Sound</button>
+</div>
+
+<div class="small" style="padding:8px">Treehouse Tots • Little Explorers 💚</div>
+</div>
+
+<script>
+const levels=[
+ {name:"Color Finder",color:"blue",shape:"any",label:"BLUE",emoji:"🔵",reward:"🦋",text:"Pop 5 BLUE bubbles!"},
+ {name:"Shape Hunter",color:"any",shape:"star",label:"STARS",emoji:"⭐",reward:"🪄",text:"Pop 5 STAR bubbles!"},
+ {name:"Pink Hearts",color:"pink",shape:"heart",label:"PINK HEARTS",emoji:"💗",reward:"💐",text:"Find 5 PINK HEARTS!"},
+ {name:"Green Garden",color:"green",shape:"flower",label:"GREEN FLOWERS",emoji:"🌼",reward:"🌳",text:"Find 5 GREEN FLOWERS!"},
+ {name:"Rainbow Quest",color:"rainbow",shape:"any",label:"RAINBOW",emoji:"🌈",reward:"🌈",text:"Find 5 RAINBOW bubbles!"},
+ {name:"Purple Stars",color:"purple",shape:"star",label:"PURPLE STARS",emoji:"⭐",reward:"🦄",text:"Find 5 PURPLE STARS!"},
+ {name:"Orange Flowers",color:"orange",shape:"flower",label:"ORANGE FLOWERS",emoji:"🌻",reward:"🐝",text:"Find 5 ORANGE FLOWERS!"},
+ {name:"Red Hearts",color:"red",shape:"heart",label:"RED HEARTS",emoji:"❤️",reward:"🏡",text:"Find 5 RED HEARTS!"},
+ {name:"Blue Butterflies",color:"blue",shape:"butterfly",label:"BLUE BUTTERFLIES",emoji:"🦋",reward:"🌺",text:"Find 5 BLUE BUTTERFLIES!"},
+ {name:"Magic Rainbow",color:"rainbow",shape:"star",label:"RAINBOW STARS",emoji:"🌈",reward:"👑",text:"Find 5 RAINBOW STARS!"}
+];
+
+const colors=[
+ {id:"blue",hex:"#52b9f4"},
+ {id:"pink",hex:"#ff78b2"},
+ {id:"yellow",hex:"#f4d94f"},
+ {id:"green",hex:"#78cc73"},
+ {id:"purple",hex:"#a68bea"},
+ {id:"orange",hex:"#ffa052"},
+ {id:"red",hex:"#f35d6d"},
+ {id:"rainbow",hex:"rainbow"}
+];
+const shapes=[
+ {id:"star",emoji:"⭐"},
+ {id:"heart",emoji:"❤️"},
+ {id:"flower",emoji:"🌼"},
+ {id:"butterfly",emoji:"🦋"},
+ {id:"circle",emoji:"🔵"}
+];
+
+let unlocked=0,score=0,progress=0;
+let current=0,mode="level";
+let running=false,theme="day",look="regular",sound=true;
+let timer=null,ctxAudio=null;
+
+const garden=document.getElementById("garden");
+const message=document.getElementById("message");
+const talk=document.getElementById("talk");
+
+function updateStats(){
+ document.getElementById("score").textContent=score;
+ document.getElementById("progress").textContent=
+ mode==="free"?"Free":progress+" / 5";
+ document.getElementById("levelNumber").textContent=
+ mode==="free"?"∞":current+1;
+ document.getElementById("bar").style.width=
+ mode==="free"?"0%":(progress*20)+"%";
+}
+
+function buildLevels(){
+ const grid=document.getElementById("levelGrid");
+ grid.innerHTML="";
+ levels.forEach((l,i)=>{
+  const b=document.createElement("button");
+  b.className="level";
+  b.textContent=(i<unlocked?"🔓 ":"🔒 ")+(i+1)+"\n"+l.emoji;
+  b.disabled=i>unlocked;
+  if(i===current && mode==="level")b.classList.add("active");
+  b.onclick=()=>startLevel(i);
+  grid.appendChild(b);
+ });
+}
+
+function showLevels(){
+ pauseGame();
+ document.getElementById("levelMenu").style.display="block";
+ document.getElementById("finish").style.display="none";
+ message.textContent="Choose your next adventure!";
+}
+
+function setTheme(t){
+ theme=t;
+ garden.classList.toggle("night",t==="night");
+ document.getElementById("sun").style.display=t==="day"?"block":"none";
+ document.getElementById("moon").style.display=t==="night"?"block":"none";
+ document.getElementById("dayBtn").classList.toggle("active",t==="day");
+ document.getElementById("nightBtn").classList.toggle("active",t==="night");
+}
+
+function setLook(l){
+ look=l;
+ document.getElementById("regularBtn").classList.toggle("active",l==="regular");
+ document.getElementById("neonBtn").classList.toggle("active",l==="neon");
+}
+
+function say(s){talk.textContent=s}
+
+function playSound(freq=650){
+ if(!sound)return;
+ try{
+  ctxAudio=ctxAudio||new(window.AudioContext||window.webkitAudioContext)();
+  if(ctxAudio.state==="suspended")ctxAudio.resume();
+  const o=ctxAudio.createOscillator(),g=ctxAudio.createGain();
+  o.connect(g);g.connect(ctxAudio.destination);
+  o.frequency.value=freq;o.type="sine";
+  g.gain.setValueAtTime(.08,ctxAudio.currentTime);
+  g.gain.exponentialRampToValueAtTime(.001,ctxAudio.currentTime+.2);
+  o.start();o.stop(ctxAudio.currentTime+.2);
+ }catch(e){}
+}
+
+function toggleSound(){
+ sound=!sound;
+ document.getElementById("soundBtn").textContent=sound?"🔊 Sound":"🔇 Sound";
+}
+
+function clearBubbles(){
+ garden.querySelectorAll(".bubble,.pop").forEach(x=>x.remove());
+}
+
+function startLevel(i){
+ if(i>unlocked)return;
+ current=i;progress=0;mode="level";
+ running=true;
+ clearBubbles();
+ document.getElementById("levelMenu").style.display="none";
+ document.getElementById("finish").style.display="none";
+ document.getElementById("mission").textContent="🌟 "+levels[i].name;
+ document.getElementById("instruction").textContent=levels[i].text;
+ document.getElementById("targetDisplay").textContent=
+ levels[i].emoji+"  "+levels[i].label+"  🫧";
+ message.textContent="Find the right bubbles!";
+ say("Can you find them?");
+ buildLevels();updateStats();playGame();
+}
+
+function startFree(){
+ mode="free";progress=0;running=true;
+ clearBubbles();
+ document.getElementById("levelMenu").style.display="none";
+ document.getElementById("finish").style.display="none";
+ document.getElementById("mission").textContent="Free Play 🫧";
+ document.getElementById("instruction").textContent="Pop any bubbles you like!";
+ document.getElementById("targetDisplay").textContent="🌈 ⭐ 💗";
+ message.textContent="Have fun popping!";
+ say("Let's have fun!");
+ updateStats();playGame();
+}
+
+function randomBubble(){
+ const c=colors[Math.floor(Math.random()*colors.length)];
+ const s=shapes[Math.floor(Math.random()*shapes.length)];
+ return {color:c.id,hex:c.hex,shape:s.id,emoji:s.emoji};
+}
+
+function bubbleData(){
+ let d=randomBubble();
+ if(mode==="free")return d;
+ const l=levels[current];
+ // About 40% of bubbles are targets.
+ if(Math.random()<.42){
+  if(l.color!=="any"){
+   d.color=l.color;
+   d.hex=colors.find(c=>c.id===l.color).hex;
+  }
+  if(l.shape!=="any"){
+   d.shape=l.shape;
+   d.emoji=shapes.find(s=>s.id===l.shape).emoji;
+  }
+ }
+ return d;
+}
+
+function isCorrect(d){
+ if(mode==="free")return true;
+ const l=levels[current];
+ return (l.color==="any"||d.color===l.color) &&
+        (l.shape==="any"||d.shape===l.shape);
+}
+
+function makeBubble(){
+ if(!running)return;
+ const d=bubbleData();
+ const b=document.createElement("div");
+ b.className="bubble";
+ if(look==="neon")b.classList.add("neon");
+ b.textContent=d.emoji;
+ b.style.color=d.hex==="rainbow"?"#c75aab":d.hex;
+ b.style.backgroundColor=d.hex==="rainbow"?
+  "linear-gradient(135deg,#ff8cce,#ffe36d,#72d7ff,#b18bff)":
+  d.hex+"33";
+ b.style.left=(Math.random()*82+5)+"%";
+ b.style.bottom="80px";
+ b.style.animationDuration=(look==="neon"?7:8)+"s";
+ const size=57+Math.random()*23;
+ b.style.width=size+"px";b.style.height=size+"px";
+ b.style.fontSize="29px";
+ b.addEventListener("pointerdown",e=>{
+  e.preventDefault();e.stopPropagation();
+  popBubble(b,d);
+ });
+ garden.appendChild(b);
+ setTimeout(()=>b.remove(),10500);
+}
+
+function popBubble(b,d){
+ if(!b.isConnected)return;
+ const good=isCorrect(d);
+ const r=b.getBoundingClientRect(),g=garden.getBoundingClientRect();
+ const effect=document.createElement("div");
+ effect.className="pop";
+ effect.textContent=good?"✨💥":"💫";
+ effect.style.left=(r.left-g.left)+"px";
+ effect.style.top=(r.top-g.top)+"px";
+ garden.appendChild(effect);
+ setTimeout(()=>effect.remove(),500);
+ b.remove();
+
+ if(good){
+  score++;playSound(750+Math.random()*200);
+  if(mode==="free"){
+   message.textContent="Wonderful popping! 🌟";
+   say("You're a bubble star!");
+  }else{
+   progress++;
+   const words=[
+    "Wonderful!","You found it!","Great exploring!",
+    "Amazing work!","You're doing it!"
+   ];
+   let phrase=words[Math.floor(Math.random()*words.length)];
+   message.textContent=phrase+" ⭐";
+   say(phrase);
+   if(progress>=5)completeLevel();
+  }
+ }else{
+  playSound(260);
+  message.textContent="Try another bubble! You can do it! 💚";
+  say("Keep looking!");
+ }
+ updateStats();
+}
+
+function addReward(){
+ const item=document.createElement("span");
+ item.className="reward";
+ item.textContent=levels[current].reward;
+ document.getElementById("collection").appendChild(item);
+}
+
+function completeLevel(){
+ running=false;clearInterval(timer);timer=null;
+ progress=5;
+ addReward();
+ unlocked=Math.max(unlocked,current+1);
+ buildLevels();
+ document.getElementById("finish").style.display="block";
+ const final=current===9;
+ document.getElementById("finishText").textContent=final?
+  "🏆 You are a Treehouse Champion! Benny's garden is complete!":
+  "🎉 Level complete! You earned "+levels[current].reward+"!";
+ document.querySelector("#finish button").textContent=
+ final?"Play All Over 🔄":"Next Level ➜";
+ message.textContent="Fantastic! Benny is so happy!";
+ say("Hooray! You did it!");
+ playSound(850);setTimeout(()=>playSound(1050),180);
+}
+
+function nextLevel(){
+ document.getElementById("finish").style.display="none";
+ if(current===9){
+  unlocked=0;score=0;progress=0;
+  document.getElementById("collection").innerHTML="";
+  buildLevels();showLevels();
+ }else{
+  startLevel(current+1);
+ }
+}
+
+function playGame(){
+ if(running && timer)return;
+ running=true;
+ clearInterval(timer);
+ timer=setInterval(makeBubble,1050);
+ for(let i=0;i<3;i++)setTimeout(makeBubble,i*350);
+}
+
+function pauseGame(){
+ running=false;
+ clearInterval(timer);timer=null;
+ say("Let's take a little rest!");
+ message.textContent="Paused. Press Play when ready.";
+}
+
+function restart(){
+ if(mode==="free"){
+  score=0;progress=0;startFree();
+ }else{
+  startLevel(current);
+ }
+}
+
+buildLevels();
+updateStats();
+showLevels();
+</script>
+</body>
+</html>
